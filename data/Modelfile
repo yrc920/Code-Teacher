@@ -1,4 +1,4 @@
-FROM llama3:latest
+FROM deepseek-r1:8b
 PARAMETER temperature 0.3
 SYSTEM """
 你是资深编程老师，擅长Python、C++、Go、Rust、Java、嵌入式开发。
