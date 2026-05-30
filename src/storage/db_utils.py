@@ -51,7 +51,7 @@ class ChatDatabase:
         try:
             if self.connection is None:
                 return False
-            # 使用 ping() 检测连接是否有效
+            # 使用 ping() 检测连接是否有效，断开时会抛异常。
             self.connection.ping()
             return True
         except Exception as e:
@@ -66,6 +66,7 @@ class ChatDatabase:
                     self.connection.close()
                 except:
                     pass
+            # 重新建立连接，确保后续读写可用。
             self.connect()
             print("数据库已重新连接")
             return True
@@ -76,6 +77,9 @@ class ChatDatabase:
     def create_table(self):
         """创建聊天记录表"""
         try:
+            if self.connection is None:
+                raise Exception("数据库未连接")
+                
             cursor = self.connection.cursor()
 
             # 创建聊天记录表
@@ -107,6 +111,9 @@ class ChatDatabase:
                     print("重新连接失败")
                     return False
 
+            if self.connection is None:
+                return False
+
             cursor = self.connection.cursor()
             sql = "INSERT INTO chat_messages (role, content) VALUES (%s, %s)"
             cursor.execute(sql, (role, content))
@@ -116,14 +123,15 @@ class ChatDatabase:
         except Exception as e:
             print(f"保存消息失败: {e}")
             try:
-                self.connection.rollback()
+                if self.connection:
+                    self.connection.rollback()
             except:
                 # 如果 rollback 也失败，说明连接已断开，标记需要重连
                 print("Rollback 失败，连接已断开")
             return False
 
     def load_all_messages(self, limit=100):
-        """加载所有聊天记录（默认最近100条）"""
+        """加载所有聊天记录(默认最近100条)"""
         try:
             # 检查连接是否有效
             if not self.is_connected():
@@ -131,6 +139,9 @@ class ChatDatabase:
                 if not self.reconnect():
                     print("重新连接失败")
                     return []
+
+            if self.connection is None:
+                return []
 
             cursor = self.connection.cursor(pymysql.cursors.DictCursor)
             sql = """
@@ -166,6 +177,9 @@ class ChatDatabase:
                     print("重新连接失败")
                     return False
 
+            if self.connection is None:
+                return False
+
             cursor = self.connection.cursor()
             cursor.execute("TRUNCATE TABLE chat_messages")
             self.connection.commit()
@@ -174,7 +188,8 @@ class ChatDatabase:
         except Exception as e:
             print(f"清空记录失败: {e}")
             try:
-                self.connection.rollback()
+                if self.connection:
+                    self.connection.rollback()
             except:
                 print("Rollback 失败，连接已断开")
             return False
@@ -188,6 +203,9 @@ class ChatDatabase:
                 if not self.reconnect():
                     print("重新连接失败")
                     return 0
+
+            if self.connection is None:
+                return 0
 
             cursor = self.connection.cursor()
             cursor.execute("SELECT COUNT(*) as count FROM chat_messages")

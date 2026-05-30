@@ -24,6 +24,7 @@ def run_app():
 
     try:
         db = init_database()
+        # 每次启动先校验连接，必要时重连。
         if not db.is_connected():
             st.warning("⚠️ 数据库连接已断开，正在重新连接...")
             if not db.reconnect():
@@ -33,6 +34,7 @@ def run_app():
         st.error(f"❌ 数据库初始化失败: {e}")
         st.stop()
 
+    # 首次加载时从数据库恢复历史对话，保证多轮连续性。
     if 'messages' not in st.session_state:
         loaded_messages = db.load_all_messages(limit=100)
 
@@ -45,6 +47,7 @@ def run_app():
             if not db.save_message(welcome_msg['role'], welcome_msg['content']):
                 st.warning("⚠️ 欢迎语保存失败，但不影响使用")
 
+    # 侧边栏展示统计信息与清空功能。
     with st.sidebar:
         st.header("📊 聊天统计")
         message_count = db.get_message_count()
@@ -62,6 +65,7 @@ def run_app():
             else:
                 st.error("❌ 清空记录失败")
 
+    # 渲染历史消息记录。
     for message in st.session_state.messages:
         with st.chat_message(message['role']):
             st.markdown(message['content'])
@@ -73,11 +77,13 @@ def run_app():
         st.session_state.messages.append(user_message)
         st.chat_message('user').markdown(prompt)
 
+        # 用户消息先持久化，方便断线续聊。
         if not db.save_message(user_message['role'], user_message['content']):
             st.warning("⚠️ 消息保存失败，但继续处理")
 
         with st.spinner('代码智能体正在思考中...'):
             try:
+                # 只传最近对话，让回答贴合上下文。
                 response = get_response_list(st.session_state.messages)
             except Exception as e:
                 st.error(f"❌ AI 处理失败: {e}")
@@ -87,6 +93,7 @@ def run_app():
         st.session_state.messages.append(assistant_message)
         st.chat_message('assistant').markdown(response)
 
+        # 保存助手回复到数据库，确保历史可追溯。
         if not db.save_message(assistant_message['role'], assistant_message['content']):
             st.warning("⚠️ 回复保存失败，但已显示在界面上")
 
