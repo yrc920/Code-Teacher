@@ -1,11 +1,9 @@
 """
-数据库操作工具模块
+数据库操作工具模块：用于持久化编程智能体的对话记录。
 """
 
 import pymysql
-from db_config import DB_CONFIG
-import json
-from datetime import datetime
+from .db_config import DB_CONFIG
 
 
 class ChatDatabase:
